@@ -117,8 +117,6 @@
   .text-btn{border:0;background:none;color:var(--gold2);font-size:12.5px;font-weight:600;padding:4px 0}
   .p-url{margin-top:6px;font-size:13.5px;color:#cfd6e2;word-break:break-all}
   .p-url.empty{color:#e88f6a}
-  .p-form{display:none;gap:8px;margin-top:10px}
-  .p-form.show{display:flex}
   .field{flex:1;min-width:0;background:#05070A;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:11px 12px;color:#fff;font-size:14px;font-family:inherit}
   .field:focus{border-color:var(--gold2);outline:none}
   .btn-sm{border:0;border-radius:10px;padding:0 16px;font-weight:700;font-size:13px;background:linear-gradient(135deg,#FFD400,#E8B54A);color:#111;white-space:nowrap}
@@ -213,12 +211,8 @@
   </div>
   <p class="p-desc" id="pDesc"></p>
   <div class="p-link">
-    <div class="p-link-row"><span class="p-link-label">Link da ferramenta</span><button class="text-btn" id="pEditToggle" type="button">✎ Editar link</button></div>
+    <div class="p-link-row"><span class="p-link-label">Link da ferramenta</span></div>
     <div class="p-url" id="pUrl"></div>
-    <form class="p-form" id="pForm" autocomplete="off">
-      <input class="field" id="pInput" type="text" inputmode="url" spellcheck="false" placeholder="Cole aqui o link (https://...)">
-      <button class="btn-sm" type="submit">Salvar</button>
-    </form>
   </div>
   <button class="btn-open" id="pOpen" type="button">Abrir Aplicação <span aria-hidden="true">↗</span></button>
   <div class="p-foot">
@@ -688,7 +682,7 @@ function bindBubble(el, id){
 function activate(id){
   const b = byId(id); if(!b) return;
   if(state.mode === "direct" && b.url){ openApp(b); return; }
-  if(state.mode === "direct" && !b.url){ openPanel(id, true); toast("Cole o link de " + b.shortLabel + " para abrir com 1 clique"); return; }
+  if(state.mode === "direct" && !b.url){ openPanel(id); toast(b.shortLabel + " ainda não tem link"); return; }
   openPanel(id);
 }
 function openApp(b){
@@ -701,7 +695,7 @@ function openApp(b){
 
 /* ---------- painel ---------- */
 let panelOpen = false;
-function openPanel(id, focusInput){
+function openPanel(id){
   const b = byId(id); if(!b) return;
   selectedId = id; refreshFocus();
   panel.style.setProperty("--rgb", hexToRgb(b.accentColor));
@@ -710,15 +704,11 @@ function openPanel(id, focusInput){
   const urlEl = $("#pUrl");
   if(b.url){ urlEl.textContent = prettyUrl(b.url); urlEl.classList.remove("empty"); }
   else { urlEl.textContent = "Nenhum link configurado ainda"; urlEl.classList.add("empty"); }
-  $("#pInput").value = b.url || "";
-  $("#pForm").classList.toggle("show", !b.url);
-  $("#pEditToggle").textContent = b.url ? "✎ Editar link" : "";
   $("#pOpen").disabled = !b.url;
-  $("#pOpen").innerHTML = b.url ? 'Abrir Aplicação <span aria-hidden="true">↗</span>' : 'Cole o link para abrir';
+  $("#pOpen").innerHTML = b.url ? 'Abrir Aplicação <span aria-hidden="true">↗</span>' : 'Em breve';
   const wasOpen = panelOpen;
   panel.classList.add("open"); panel.setAttribute("aria-hidden","false"); panelOpen = true;
   if(!wasOpen) layout(true);
-  if(focusInput) setTimeout(() => $("#pInput").focus(), 360);
 }
 function closePanel(){
   if(!panelOpen && !selectedId) return;
@@ -737,15 +727,6 @@ function saveOverride(id, patch){
   Object.assign(byId(id), patch);
   return ok;
 }
-$("#pForm").addEventListener("submit", e => {
-  e.preventDefault();
-  const v = normalizeUrl($("#pInput").value);
-  if(v === null){ toast("Link inválido — use um endereço http(s)"); return; }
-  const ok = saveOverride(selectedId, { url: v });
-  const id = selectedId; render(); openPanel(id);
-  toast(v ? (ok ? "Link salvo ✓" : "Link aplicado (use “Baixar HTML com links” para gravar)") : "Link removido");
-});
-$("#pEditToggle").addEventListener("click", () => { $("#pForm").classList.toggle("show"); if($("#pForm").classList.contains("show")) $("#pInput").focus(); });
 $("#pOpen").addEventListener("click", () => { const b = byId(selectedId); if(b) openApp(b); });
 $("#pClose").addEventListener("click", closePanel);
 $("#pCloseBig").addEventListener("click", closePanel);
