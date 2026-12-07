@@ -656,7 +656,9 @@ function bindBubble(el, id){
   let down = null, holdT = null, holdFired = false;
   const cancelHold = () => { clearTimeout(holdT); el.classList.remove("holding","press"); };
   el.addEventListener("pointerenter", () => { hoverId = id; refreshFocus(); });
-  el.addEventListener("pointerleave", () => { if(hoverId === id) hoverId = null; cancelHold(); down = null; refreshFocus(); });
+  // no toque, "pointerleave" dispara ao levantar o dedo, ANTES do "click": não apagar "down" aqui,
+  // senão o toque é descartado e a ferramenta não abre no celular.
+  el.addEventListener("pointerleave", () => { if(hoverId === id) hoverId = null; cancelHold(); refreshFocus(); });
   el.addEventListener("pointerdown", e => {
     if(e.button !== undefined && e.button !== 0) return;
     down = { x:e.clientX, y:e.clientY, t:Date.now() }; holdFired = false; el.classList.add("press");
