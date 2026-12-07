@@ -188,8 +188,6 @@
     <button id="modeDirect" type="button" aria-pressed="true" title="1 clique abre a ferramenta direto">1 clique abre a ferramenta</button>
     <button id="modePanel" type="button" aria-pressed="false" title="1 clique abre o painel com botão Abrir">1 clique abre o painel</button>
   </div>
-  <button class="tbtn" id="btnEdit" type="button" title="Colar links e logos das ferramentas">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span class="t">Links e Logos</span></button>
   <button class="tbtn" id="btnReset" type="button" title="Resetar seleção">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span class="t">Resetar</span></button>
   <button class="tbtn" id="btnFull" type="button" title="Tela cheia (F)">
@@ -222,21 +220,6 @@
   </div>
 </aside>
 
-<div class="modal" id="editor" hidden>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="edTitle">
-    <div class="sheet-head">
-      <div style="flex:1"><h3 id="edTitle">Links e Logos das Ferramentas</h3><p>Cole o link de cada ferramenta. Ao clicar na bolha, ela abre esse link em nova aba.</p></div>
-      <button class="icon-btn" id="edClose" type="button" aria-label="Fechar editor">✕</button>
-    </div>
-    <div class="rows" id="edRows"></div>
-    <div class="sheet-foot">
-      <button class="danger grow" id="edRestore" type="button">Restaurar padrão</button>
-      <button id="edExport" type="button" title="Baixa uma cópia deste arquivo com os links já gravados no código">⬇ Baixar HTML com links</button>
-      <button class="primary" id="edSave" type="button">Salvar links</button>
-    </div>
-  </div>
-</div>
-
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -252,7 +235,6 @@
                 (0 = direita, 90 = baixo, 180 = esquerda, 270 = cima)
                 satélites: desvio em graus a partir da direção do módulo-pai
    • icon     → emblema reserva: wallet | pos | cart | mint | pool | cashback | catalog | social | audit | otc | coin
-   Também dá para colar os links direto na tela, no botão "Links e Logos".
    ===================================================================== */
 /*LOGOS_START*/
 const LOGOS = {
@@ -472,7 +454,6 @@ const ECOSYSTEM_BUBBLES = [
 /* ===================================================================== */
 (function(){
 "use strict";
-const SOURCE_HTML = "<!DOCTYPE html>\n" + document.documentElement.outerHTML; // usado para "Baixar HTML com links"
 const STORE_KEY = "verum-bubblemap:v1";
 const UNITS = { lg:230, md:150, sm:106, label:30 };
 const ICONS = {
@@ -497,9 +478,9 @@ const store = {
 };
 const DEFAULTS = ECOSYSTEM_BUBBLES.map(b => Object.assign({}, b));
 let state = store.load();
-state.overrides = state.overrides || {};
+delete state.overrides; // links e logos vêm só deste arquivo (edições antigas do navegador são ignoradas)
 state.mode = state.mode === "panel" ? "panel" : "direct";
-let BUBBLES = DEFAULTS.map(b => Object.assign({}, b, state.overrides[b.id] || {}));
+let BUBBLES = DEFAULTS.map(b => Object.assign({}, b));
 
 const roots = BUBBLES.filter(b => !b.parentId);
 if (roots.length !== 1) console.warn("ECOSYSTEM_BUBBLES: defina exatamente 1 bolha com parentId null (núcleo).");
@@ -723,12 +704,6 @@ function step(dir){
   const n = BUBBLES[(i + dir + BUBBLES.length) % BUBBLES.length];
   openPanel(n.id);
 }
-function saveOverride(id, patch){
-  state.overrides[id] = Object.assign({}, state.overrides[id], patch);
-  const ok = store.save(state);
-  Object.assign(byId(id), patch);
-  return ok;
-}
 $("#pOpen").addEventListener("click", () => { const b = byId(selectedId); if(b) openApp(b); });
 $("#pClose").addEventListener("click", closePanel);
 $("#pCloseBig").addEventListener("click", closePanel);
@@ -762,104 +737,11 @@ function toggleFull(){
 function resetSelection(){ hoverId = null; closePanel(); refreshFocus(); toast("Seleção resetada"); }
 $("#btnReset").addEventListener("click", resetSelection);
 
-/* ---------- editor de links e logos ---------- */
-const editor = $("#editor");
-function openEditor(){
-  const rows = $("#edRows"); rows.innerHTML = "";
-  BUBBLES.forEach(b => {
-    const row = document.createElement("div"); row.className = "row"; row.dataset.id = b.id;
-    row.style.setProperty("--rgb", hexToRgb(b.accentColor));
-    row.innerHTML =
-      '<div class="row-logo"></div><div>' +
-      '<div class="row-name">'+esc(b.name)+'<small>'+esc(b.role)+'</small></div>' +
-      '<div class="row-fields">' +
-        '<label>Link da ferramenta<input class="field f-url" type="text" inputmode="url" spellcheck="false" placeholder="https://..." value="'+esc(b.url)+'"></label>' +
-        '<label>Logo (link ou imagem)<span class="logo-line"><input class="field f-logo" type="text" spellcheck="false" placeholder="https://... ou vazio = emblema" value="'+esc(b.logoUrl && b.logoUrl.startsWith("data:") ? "(imagem embutida)" : b.logoUrl)+'">' +
-        '<button type="button" class="mini f-up">Enviar</button><button type="button" class="mini f-clear" title="Usar emblema automático">✕</button><input type="file" accept="image/*" hidden class="f-file"></span></label>' +
-      '</div></div>';
-    row._logo = b.logoUrl;
-    const prev = row.querySelector(".row-logo"); fillLogo(prev, b);
-    const logoIn = row.querySelector(".f-logo");
-    logoIn.addEventListener("change", () => { row._logo = logoIn.value.trim(); fillLogo(prev, Object.assign({}, b, { logoUrl: row._logo })); });
-    row.querySelector(".f-clear").addEventListener("click", () => { row._logo = ""; logoIn.value = ""; fillLogo(prev, Object.assign({}, b, { logoUrl: "" })); });
-    const file = row.querySelector(".f-file");
-    row.querySelector(".f-up").addEventListener("click", () => file.click());
-    file.addEventListener("change", () => {
-      const f = file.files && file.files[0]; if(!f) return;
-      readImage(f).then(url => { row._logo = url; logoIn.value = "(imagem embutida)"; fillLogo(prev, Object.assign({}, b, { logoUrl: url })); })
-                  .catch(() => toast("Não foi possível ler a imagem"));
-    });
-    rows.appendChild(row);
-  });
-  editor.hidden = false;
-  setTimeout(() => { const f = rows.querySelector(".f-url"); if(f) f.focus(); }, 50);
-}
-function readImage(file){
-  return new Promise((res, rej) => {
-    const fr = new FileReader();
-    fr.onerror = rej;
-    fr.onload = () => { const img = new Image(); img.onerror = rej; img.onload = () => {
-      const max = 360, k = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement("canvas"); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
-      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      res(/png|svg|webp|gif/.test(file.type) ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", .88));
-    }; img.src = fr.result; };
-    fr.readAsDataURL(file);
-  });
-}
-function collectEditor(){
-  const bad = [];
-  const updates = [];
-  editor.querySelectorAll(".row").forEach(row => {
-    const id = row.dataset.id, v = normalizeUrl(row.querySelector(".f-url").value);
-    if(v === null){ bad.push(byId(id).shortLabel); return; }
-    updates.push([id, { url: v, logoUrl: row._logo }]);
-  });
-  return { bad, updates };
-}
-function closeEditor(){ editor.hidden = true; }
-$("#btnEdit").addEventListener("click", openEditor);
-$("#edClose").addEventListener("click", closeEditor);
-editor.addEventListener("click", e => { if(e.target === editor) closeEditor(); });
-$("#edSave").addEventListener("click", () => {
-  const { bad, updates } = collectEditor();
-  if(bad.length){ toast("Link inválido em: " + bad.join(", ")); return; }
-  let ok = true; updates.forEach(([id, p]) => { ok = saveOverride(id, p) && ok; });
-  const sel = selectedId; render(); if(sel && panelOpen) openPanel(sel);
-  closeEditor();
-  toast(ok ? "Links salvos ✓ — clique numa bolha para abrir" : "Links aplicados. Use “Baixar HTML com links” para gravar no arquivo");
-});
-$("#edRestore").addEventListener("click", () => {
-  if(!confirm("Restaurar os links e logos originais do arquivo? Os links colados aqui serão apagados.")) return;
-  state.overrides = {}; store.save(state);
-  BUBBLES = DEFAULTS.map(b => Object.assign({}, b));
-  closePanel(); render(); openEditor(); toast("Padrão restaurado");
-});
-function buildExportHtml(){
-  const fields = ["id","name","shortLabel","role","description","logoUrl","url","accentColor","size","parentId","angle","icon"];
-  const cfg = BUBBLES.map(b => { const o = {}; fields.forEach(f => { if(b[f] !== undefined) o[f] = b[f]; }); return o; });
-  let json = JSON.stringify(cfg, null, 2);
-  Object.keys(LOGOS).forEach(k => { json = json.split(JSON.stringify(LOGOS[k])).join("LOGOS." + k); });
-  const block = "/*CONFIG" + "_START*/\nconst ECOSYSTEM_BUBBLES = " + json + ";\n/*CONFIG" + "_END*/";
-  return SOURCE_HTML.replace(/\/\*CONFIG_START\*\/[\s\S]*?\/\*CONFIG_END\*\//, () => block);
-}
-$("#edExport").addEventListener("click", () => {
-  const { bad, updates } = collectEditor();
-  if(bad.length){ toast("Link inválido em: " + bad.join(", ")); return; }
-  updates.forEach(([id, p]) => saveOverride(id, p));
-  render();
-  const blob = new Blob([buildExportHtml()], { type: "text/html" });
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "Verum-Ecossistema-Bubblemap.html";
-  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-  closeEditor();
-  toast("HTML baixado com os links gravados ✓");
-});
-
 /* ---------- teclado ---------- */
 document.addEventListener("keydown", e => {
   const typing = /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || "");
-  if(e.key === "Escape"){ if(!editor.hidden) closeEditor(); else if(typing) e.target.blur(); else closePanel(); return; }
-  if(typing || !editor.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(e.key === "Escape"){ if(typing) e.target.blur(); else closePanel(); return; }
+  if(typing || e.ctrlKey || e.metaKey || e.altKey) return;
   if(e.key === "ArrowRight"){ e.preventDefault(); selectedId ? step(1) : openPanel(BUBBLES[0].id); }
   else if(e.key === "ArrowLeft"){ e.preventDefault(); selectedId ? step(-1) : openPanel(BUBBLES[BUBBLES.length-1].id); }
   else if(/^[1-9]$/.test(e.key)){ const b = BUBBLES[+e.key - 1]; if(b) openPanel(b.id); }
@@ -891,7 +773,7 @@ if(window.ResizeObserver) new ResizeObserver(() => layout(false)).observe(stage)
 else window.addEventListener("resize", () => layout(false));
 window.addEventListener("orientationchange", () => setTimeout(() => layout(false), 250));
 
-window.VerumBubblemap = { get bubbles(){ return BUBBLES; }, get positions(){ return current; }, openPanel, closePanel, setMode, buildExportHtml, normalizeUrl };
+window.VerumBubblemap = { get bubbles(){ return BUBBLES; }, get positions(){ return current; }, openPanel, closePanel, setMode, normalizeUrl };
 })();
 </script>
 <script>
