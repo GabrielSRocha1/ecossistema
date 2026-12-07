@@ -1,6 +1,6 @@
 /* Service worker — Ecossistema Verum (PWA)
    Ao publicar uma nova versão do site, aumente o número de CACHE_VERSION. */
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const CACHE = 'verum-ecossistema-' + CACHE_VERSION;
 const PAGE = './';
 
